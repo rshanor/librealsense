@@ -344,7 +344,15 @@ dds_device_proxy::dds_device_proxy( std::shared_ptr< const device_info > const &
             auto& embedded_filters = stream->embedded_filters();
             for (auto& embedded_filter : embedded_filters)
             {
-                sensor_info.proxy->add_embedded_filter(embedded_filter);
+                // A filter layout we do not support must not take the whole device down
+                try
+                {
+                    sensor_info.proxy->add_embedded_filter(embedded_filter);
+                }
+                catch( std::exception const & e )
+                {
+                    LOG_ERROR( "Embedded filter '" << embedded_filter->get_name() << "' not added: " << e.what() );
+                }
             }
         } );  // End foreach_stream lambda
 
@@ -502,8 +510,7 @@ dds_device_proxy::dds_device_proxy( std::shared_ptr< const device_info > const &
                 for( auto & profile : it->second )
                     set_video_profile_intrinsics( profile, video_stream );
 
-                for( const auto & cb : _calib_changed_callbacks )
-                    cb->on_calibration_change( rs2_calibration_status::RS2_CALIBRATION_SUCCESSFUL );
+                notify_calibration_change();
             }
             else
             {
